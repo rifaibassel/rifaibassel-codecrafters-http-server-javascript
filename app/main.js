@@ -10,7 +10,7 @@ const server = net.createServer((socket) => {
     const request = data.toString().split(" ");
     const strToEcho = request[1].split("/")[2];
 
-    console.table(request)
+    console.table(data.toString().split("\r\n")[2].split(": ")[1]);
 
     if (request[1].match(echoRegex)) {
       const echoResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${strToEcho.length}\r\n\r\n${strToEcho}`
