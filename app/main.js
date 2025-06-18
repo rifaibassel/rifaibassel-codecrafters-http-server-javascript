@@ -19,7 +19,7 @@ const server = net.createServer((socket) => {
     }
 
     if (request[1] === "/user-agent") {
-      const usrAgent = data.toString().split("\r\n")[2].split(": ")[1];
+      const userAgent = data.toString().split("\r\n")[2].split(": ")[1];
       const userAgentResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${userAgent.length}\r\n\r\n${userAgent}`
       socket.write(userAgentResponse);
     }
