@@ -33,9 +33,9 @@ const server = net.createServer((socket) => {
     return;
   })
 
-  socket.on('end', () => {
-    socket.close();
-  })
+  // socket.on('end', () => {
+  //   socket.close();
+  // })
 });
 
 server.listen(4221, "localhost");
