@@ -10,10 +10,17 @@ const server = net.createServer((socket) => {
     const request = data.toString().split(" ");
     const strToEcho = request[1].split("/")[2];
 
+    console.table(request)
+
     if (request[1].match(echoRegex)) {
       const echoResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${strToEcho.length}\r\n\r\n${strToEcho}`
       socket.write(echoResponse);
       return;
+    }
+
+    if (request[1] === "/user-agent") {
+      const userAgentResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 12\r\n\r\nfoobar/1.2.3`
+      socket.write(userAgentResponse);
     }
 
     if (request[1] !== "/") {
