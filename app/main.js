@@ -1,48 +1,84 @@
 const net = require("net");
 const fs = require("fs");
+const path = require("path")
 
 // Uncomment this to pass the first stage
 const server = net.createServer((socket) => {
   const okResponse = "HTTP/1.1 200 OK\r\n\r\n"
   const notFoundResponse = "HTTP/1.1 404 Not Found\r\n\r\n"
-  const echoRegex = /\/echo\/[A-Za-z]+/i
 
-  socket.on('data', (data) => {
-    const request = data.toString().split(" ");
-    const strToEcho = request[1].split("/")[2];
-    const filesString = request[1].split("/");
-    const endpoint = request[1].split("/")
-    if (endpoint[1] !== 'user-agent' && endpoint[1] !== 'echo' && endpoint[1] !== 'files' && endpoint[1] !== '') {
-      socket.write(notFoundResponse);
-      return;
-    }
-    if (request[1].match(echoRegex)) {
-      const echoResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${strToEcho.length}\r\n\r\n${strToEcho}`
-      socket.write(echoResponse);
-      return;
+  socket.on("data", (data) => {
+    const request = parseRequest(data);
+    const endpoint = request.requestPath.split("/")[1];
+
+
+    if (request.requestPath[0] !== "/") {
+
+      return socket.write(notFoundResponse)
     }
 
-    if (request[1] === "/user-agent") {
-      const userAgent = data.toString().split("\r\n")[2].split(": ")[1];
-      const userAgentResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${userAgent.length}\r\n\r\n${userAgent}`
-      socket.write(userAgentResponse);
+    if (request.requestMethod === "GET") {
+      if (endpoint === "") {
+        return socket.write(okResponse)
+      } else if (endpoint === "echo") {
+        const stringToEcho = request.requestPath.split("/")[2];
+        const echoResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${stringToEcho.length}\r\n\r\n${stringToEcho}`
+        return socket.write(echoResponse);
+      } else
+
+        if (endpoint === "user-agent") {
+          const userAgent = request.headers['User-Agent'];
+          const userAgentResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${userAgent.length}\r\n\r\n${userAgent}`
+          return socket.write(userAgentResponse);
+
+        } else
+
+          if (endpoint === 'files') {
+            const fileName = request.requestPath.split("/")[2];
+            try {
+              const fileBuffer = fs.readFileSync(`/tmp/data/codecrafters.io/http-server-tester/${fileName}`)
+              const fileContents = fileBuffer.toString();
+              const filesResponse = `HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ${fileBuffer.byteLength}\r\n\r\n${fileContents}`
+
+              return socket.write(filesResponse);
+            } catch (err) {
+              console.error(err);
+              return socket.write(notFoundResponse);
+            }
+          } else {
+            return socket.write(notFoundResponse);
+          }
+
+
     }
 
-    if (filesString[1] === "files") {
-      const filePath = `/tmp/data/codecrafters.io/http-server-tester/${filesString[2]}`
-      try {
-        const file = fs.readFileSync(filePath)
-        const fileContent = file.toString()
-        const fileResponse = `HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ${file.byteLength}\r\n\r\n${fileContent}`
-        socket.write(fileResponse);
-      } catch (err) {
-        socket.write(notFoundResponse);
-        return;
+    if (request.requestMethod === "POST") {
+      if (endpoint === 'files') {
+        const successResponse = `HTTP/1.1 201 Created\r\n\r\n`
+        const fileName = request.requestPath.split("/")[2];
+        try {
+          fs.writeFileSync(`/tmp/data/codecrafters.io/http-server-tester/${fileName}`, request.body)
+          return socket.write(successResponse)
+        } catch (err) {
+          return socket.write(notFoundResponse)
+        }
       }
     }
-    socket.write(okResponse)
-  }
+  })
+
+})
+
+function parseRequest(buffer) {
+  const [requestLine, ...headerLines] = buffer.toString().split("\r\n");
+  const body = buffer.toString().split("\r\n")[buffer.toString().split("\r\n").length - 1]
+  const [requestMethod, rawPath, version] = requestLine.split(" ")
+  const headers = Object.fromEntries(
+    headerLines.filter(l => l).map(l => l.split(/: (.+)/))
   )
-});
+
+  const requestPath = path.format(path.parse(rawPath))
+
+  return { requestMethod, requestPath, version, headers, body };
+}
 
 server.listen(4221, "localhost");
