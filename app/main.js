@@ -12,10 +12,8 @@ const server = net.createServer((socket) => {
     const strToEcho = request[1].split("/")[2];
     const filesString = request[1].split("/");
     const endpoint = request[1].split("/")
-    console.log(endpoint)
     if (endpoint[1] !== 'user-agent' && endpoint[1] !== 'echo' && endpoint[1] !== 'files' && endpoint[1] !== '') {
       socket.write(notFoundResponse);
-      console.log(request[1])
       return;
     }
     if (request[1].match(echoRegex)) {
