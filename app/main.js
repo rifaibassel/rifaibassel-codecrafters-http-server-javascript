@@ -13,7 +13,6 @@ const server = net.createServer((socket) => {
 
 
     if (request.requestPath[0] !== "/") {
-
       return socket.write(notFoundResponse)
     }
 
@@ -22,7 +21,11 @@ const server = net.createServer((socket) => {
         return socket.write(okResponse)
       } else if (endpoint === "echo") {
         const stringToEcho = request.requestPath.split("/")[2];
-        const echoResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${stringToEcho.length}\r\n\r\n${stringToEcho}`
+        let echoResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${stringToEcho.length}\r\n\r\n${stringToEcho}`
+        if (request.headers['Accept-Encoding'] === `gzip`) {
+          echoResponse = `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: ${request.headers['Accept-Encoding']}\r\nContent-Length: ${stringToEcho.length}\r\n\r\n${stringToEcho}`
+
+        }
         return socket.write(echoResponse);
       } else if (endpoint === "user-agent") {
         const userAgent = request.headers['User-Agent'];
