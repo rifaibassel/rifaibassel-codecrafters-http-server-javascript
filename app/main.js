@@ -2,7 +2,6 @@ const net = require("net");
 const fs = require("fs");
 const path = require("path")
 
-// Uncomment this to pass the first stage
 const server = net.createServer((socket) => {
   const okResponse = "HTTP/1.1 200 OK\r\n\r\n"
   const notFoundResponse = "HTTP/1.1 404 Not Found\r\n\r\n"
