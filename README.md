@@ -1,37 +1,71 @@
-[![progress-banner](https://backend.codecrafters.io/progress/http-server/21500a80-5477-4b63-ae23-a563460f8724)](https://app.codecrafters.io/users/codecrafters-bot?r=2qF)
+# http-server
 
-This is a starting point for JavaScript solutions to the
-["Build Your Own HTTP server" Challenge](https://app.codecrafters.io/courses/http-server/overview).
+An HTTP/1.1 server written from scratch in Node.js on raw TCP sockets, built
+through the CodeCrafters "Build Your Own HTTP Server" challenge.
 
-[HTTP](https://en.wikipedia.org/wiki/Hypertext_Transfer_Protocol) is the
-protocol that powers the web. In this challenge, you'll build a HTTP/1.1 server
-that is capable of serving multiple clients.
+No Express, no `node:http` — the server listens with `net.createServer()` and
+parses the request line, headers, and body by hand.
 
-Along the way you'll learn about TCP servers,
-[HTTP request syntax](https://www.w3.org/Protocols/rfc2616/rfc2616-sec5.html),
-and more.
+## Endpoints
 
-**Note**: If you're viewing this repo on GitHub, head over to
-[codecrafters.io](https://codecrafters.io) to try the challenge.
+| Method | Path              | Behaviour                                      |
+| ------ | ----------------- | ---------------------------------------------- |
+| GET    | `/`               | 200 OK, empty body                             |
+| GET    | `/echo/{text}`    | Returns `{text}` as `text/plain`               |
+| GET    | `/user-agent`     | Returns the request's `User-Agent` header      |
+| GET    | `/files/{name}`   | Serves a file as `application/octet-stream`    |
+| POST   | `/files/{name}`   | Writes the request body to disk, 201 Created   |
 
-# Passing the first stage
+Anything else returns 404.
 
-The entry point for your HTTP server implementation is in `app/main.js`. Study
-and uncomment the relevant code, and push your changes to pass the first stage:
+## Running
 
 ```sh
-git commit -am "pass 1st stage" # any msg
-git push origin master
+./your_program.sh
 ```
 
-Time to move on to the next stage!
+Listens on `localhost:4221`.
 
-# Stage 2 & beyond
+```sh
+curl -v http://localhost:4221/echo/hello
+curl -v http://localhost:4221/user-agent
+curl -v --data "file contents" http://localhost:4221/files/example.txt
+```
 
-Note: This section is for stages 2 and beyond.
+## Implementation notes
 
-1. Ensure you have `node (21)` installed locally
-1. Run `./your_program.sh` to run your program, which is implemented in
-   `app/main.js`.
-1. Commit your changes and run `git push origin master` to submit your solution
-   to CodeCrafters. Test output will be streamed to your terminal.
+**Request parsing** splits the raw buffer on `\r\n`. The first line yields the
+method, path, and version; the remaining lines are split on the first `:` and
+collected into a headers object with `Object.fromEntries`. Splitting on the
+*first* colon matters — header values legitimately contain colons, so the regex
+`/: (.+)/` captures everything after the separator rather than fragmenting the
+value.
+
+**Routing** keys off the first path segment, so `/echo/hello` and
+`/files/data.txt` dispatch on `echo` and `files` respectively, with the second
+segment carried through as the argument.
+
+**Responses** are constructed as raw strings with explicit status lines,
+`Content-Type`, and `Content-Length` headers, then written directly to the
+socket.
+
+## Known issues
+
+- `Content-Encoding: gzip` is sent without actually compressing the body.
+- Header lookup is case-sensitive; HTTP header names are not.
+- The body is taken as the final `\r\n`-delimited segment rather than
+  everything after the first blank line, so bodies containing `\r\n` are
+  truncated. `Content-Length` is ignored.
+- Each `data` event is assumed to contain exactly one complete request. A
+  request split across TCP segments, or two pipelined requests arriving
+  together, will not parse correctly.
+- Files are read into a string before being written to the socket, which
+  corrupts non-UTF-8 content.
+- The file directory is hardcoded rather than read from a `--directory` flag.
+- `fs.readFileSync` / `writeFileSync` block the event loop.
+- `/echo/` with no argument throws and takes down the process.
+
+## Not implemented
+
+Persistent connection handling (`Connection: close` is ignored), chunked
+transfer encoding, and HTTP methods beyond GET and POST.
